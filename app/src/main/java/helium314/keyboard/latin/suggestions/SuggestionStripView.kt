@@ -154,12 +154,25 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
         // toolbar keys setup (no need to hide them any more when locked, because then suggestion strip is gone anyway
         for (key in getEnabledToolbarKeys(context.prefs())) {
+            if (key == ToolbarKey.LEFT || key == ToolbarKey.RIGHT || key == ToolbarKey.UNDO || key == ToolbarKey.REDO || key == ToolbarKey.SELECT_ALL || key == ToolbarKey.FLOATING) continue
             val button = createToolbarKey(context, key)
             button.layoutParams = toolbarKeyLayoutParams
             setupKey(button, colors)
             toolbar.addView(button)
         }
+        toolbar.addView(helium314.keyboard.latin.ai.QusinKey(context, null).apply {
+            id = R.id.qusin_key
+            text = "✦AI"; textSize = 15f; gravity = android.view.Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            contentDescription = "Qusin AI"
+        }, 0, LinearLayout.LayoutParams(toolbarKeyLayoutParams).apply { weight = 1f })
+        // Nút bàn phím nổi luôn nằm cạnh nút AI
+        val floatingKey = createToolbarKey(context, ToolbarKey.FLOATING)
+        floatingKey.layoutParams = LinearLayout.LayoutParams(toolbarKeyLayoutParams)
+        setupKey(floatingKey, colors)
+        toolbar.addView(floatingKey, 1)
         for (pinnedKey in getPinnedToolbarKeys(context.prefs())) {
+            if (pinnedKey == ToolbarKey.LEFT || pinnedKey == ToolbarKey.RIGHT || pinnedKey == ToolbarKey.UNDO || pinnedKey == ToolbarKey.REDO || pinnedKey == ToolbarKey.SELECT_ALL) continue
             val button = createToolbarKey(context, pinnedKey)
             button.layoutParams = toolbarKeyLayoutParams
             setupKey(button, colors)

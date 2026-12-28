@@ -115,7 +115,7 @@ class ClipboardAdapter(
         }
 
         override fun onLongClick(view: View): Boolean {
-            clipboardHistoryManager?.toggleClipPinned(view.tag as Long)
+            helium314.keyboard.latin.ai.showClipMenu(view, view.tag as Long)
             return true
         }
     }

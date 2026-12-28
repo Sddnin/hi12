@@ -180,6 +180,14 @@ class ClipboardDao private constructor(private val db: Database) {
         delete(listOf(cache[index]))
     }
 
+    fun removeById(id: Long): Unit = synchronized(this) {
+        val index = cache.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            delete(listOf(cache[index]))
+            listener?.onClipsRemoved(index, 1)
+        }
+    }
+
     private fun delete(entries: List<ClipboardHistoryEntry>) = synchronized(this) {
         if (entries.isEmpty()) return@synchronized
         cache.removeAll(entries)

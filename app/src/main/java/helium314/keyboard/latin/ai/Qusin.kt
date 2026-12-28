@@ -231,29 +231,26 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
         ask(question)
     }
 
+    // Model cố định theo hồ sơ, chỉ đổi trong Cài đặt
     private fun pickModel() {
         stop()
         list.removeAllViews()
-        for (i in 0 until store.count) list.addView(button((if (i == store.n) "● " else "") + store.profileName(i)) {
-            store.n = i; pickModel()
-        })
-        val status = text(t("Đang tải model…"))
-        list.addView(status)
-        thread {
-            val r = runCatching { store.models() }
-            post {
-                if (status.parent !== list) return@post
-                r.onSuccess { ids -> list.removeView(status); ids.forEach { id -> list.addView(button(id) { store.put("model", id); render() }) } }
-                r.onFailure { status.text = "${t("Lỗi")}: ${it.message}" }
-            }
+        list.addView(text(t("Hồ sơ")))
+        val current = store.n
+        for (i in 0 until store.count) {
+            store.n = i
+            val label = (if (i == current) "● " else "") + store.profileName(i)
+            list.addView(button(label) { store.n = i; render() }, LayoutParams(-1, -2))
         }
+        store.n = current
+        scroll.post { scroll.scrollTo(0, 0) }
     }
 
     fun flip() { if (body.visibility == GONE) show() else hide() }
 
     private fun render() {
         list.removeAllViews()
-        modelButton.text = "✦ " + store.get("model").removePrefix("models/").ifEmpty { "Model" } + "  ▾"
+        modelButton.text = "✦ " + store.profileName(store.n) + "  ▾"
         val m = chat.getJSONArray("m")
         if (store.get("url").isEmpty() || store.get("model").isEmpty()) list.addView(text(t("Chưa cấu hình. Bấm Cài đặt.")))
         else if (m.length() == 0) list.addView(TextView(context).apply { text = "✦\n" + t("Mình giúp gì cho bạn?"); textSize = 17f; gravity = android.view.Gravity.CENTER; setTextColor(ui.fg); setPadding(0, dp(18), 0, 0) }, LayoutParams(-1, -2))
@@ -354,6 +351,9 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
 class QusinKey(context: Context, attrs: AttributeSet?) : TextView(context, attrs) {
     init {
         setTextColor(Ui(context, true).fg)
+        val ui = Ui(context, true)
+        background = android.graphics.drawable.InsetDrawable(ui.shape(ui.card, 14), ui.dp(3), ui.dp(5), ui.dp(3), ui.dp(5))
+        setPadding(0, 0, 0, 0)
         setOnClickListener { rootView.findViewById<AiPanel>(helium314.keyboard.latin.R.id.qusin_ai)?.flip() }
     }
 }
@@ -413,6 +413,12 @@ class AiSettings : Activity() {
 }
 
 private val TR = mapOf(
+    "Ghim" to arrayOf("Pin","置顶","고정","固定"),
+    "Bỏ ghim" to arrayOf("Unpin","取消置顶","고정 해제","固定解除"),
+    "Sửa" to arrayOf("Edit","编辑","편집","編集"),
+    "Xóa" to arrayOf("Delete","删除","삭제","削除"),
+    "Gần đây" to arrayOf("Recent","最近","최근","最近"),
+    "Tải lại" to arrayOf("Reload","重新加载","새로고침","再読み込み"),
     "Dịch sang" to arrayOf("Translate to","翻译为","번역 언어","翻訳先"),
     "Việt" to arrayOf("Vietnamese","越南语","베트남어","ベトナム語"),
     "Anh" to arrayOf("English","英语","영어","英語"),

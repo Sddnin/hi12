@@ -126,6 +126,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
                 android:resource="@xml/gesture_data_path"/>
         </provider>
         <activity android:name="helium314.keyboard.latin.ai.AiSettings" android:label="@string/english_ime_name" android:exported="false" android:theme="@android:style/Theme.DeviceDefault" />
+    <activity android:name="helium314.keyboard.latin.ai.ClipEdit" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="stateVisible|adjustResize" android:theme="@android:style/Theme.DeviceDefault.Dialog" />
     </application>
 
     <queries>
