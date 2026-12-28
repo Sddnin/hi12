@@ -18,8 +18,8 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 
     <application android:usesCleartextTraffic="true" android:label="@string/english_ime_name"
             android:name="helium314.keyboard.latin.App"
-            android:icon="@drawable/qusin_icon"
-            android:roundIcon="@drawable/qusin_icon"
+            android:icon="@drawable/qusin_logo"
+            android:roundIcon="@drawable/qusin_logo"
             android:supportsRtl="true"
             android:allowBackup="true"
             android:defaultToDeviceProtectedStorage="true"
@@ -55,7 +55,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <!-- Activities -->
         <activity android:name="helium314.keyboard.settings.SettingsActivity"
                 android:theme="@style/platformActivityTheme"
-                android:icon="@drawable/qusin_icon"
+                android:icon="@drawable/qusin_logo"
                 android:windowSoftInputMode="adjustResize"
                 android:exported="true">
             <intent-filter>
@@ -67,7 +67,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <!-- separate activity that's used internally, only necessary in case the launcher icon is disabled on Android < 10 -->
         <activity android:name="helium314.keyboard.settings.SettingsActivity2"
             android:theme="@style/platformActivityTheme"
-            android:icon="@drawable/qusin_icon"
+            android:icon="@drawable/qusin_logo"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <!-- intent filter for opening .dict files -->

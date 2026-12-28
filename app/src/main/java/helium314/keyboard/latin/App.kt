@@ -24,6 +24,10 @@ import kotlinx.coroutines.runBlocking
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching {
+            val locales = getSystemService(android.app.LocaleManager::class.java)
+            if (locales.applicationLocales.isEmpty) locales.applicationLocales = android.os.LocaleList.forLanguageTags("vi")
+        }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {

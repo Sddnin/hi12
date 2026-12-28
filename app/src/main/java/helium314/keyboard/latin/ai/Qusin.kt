@@ -83,11 +83,12 @@ fun HttpURLConnection.check() {
     if (responseCode !in 200..299) error("HTTP $responseCode: " + errorStream?.bufferedReader()?.readText()?.take(300))
 }
 
-class Ui(private val c: Context) {
+class Ui(private val c: Context, themed: Boolean = false) {
+    private val theme = if (themed) helium314.keyboard.latin.settings.Settings.getValues().mColors else null
     private val dark = c.resources.configuration.uiMode and 0x30 == 0x20
-    val bg = Color.parseColor(if (dark) "#14151B" else "#F3F4FA")
-    val card = Color.parseColor(if (dark) "#242631" else "#FFFFFF")
-    val fg = Color.parseColor(if (dark) "#F1F2F8" else "#1C1D26")
+    val bg = theme?.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND)?.or(0xFF000000.toInt()) ?: Color.parseColor(if (dark) "#14151B" else "#F3F4FA")
+    val fg = theme?.get(helium314.keyboard.latin.common.ColorType.KEY_TEXT) ?: Color.parseColor(if (dark) "#F1F2F8" else "#1C1D26")
+    val card = if (theme != null) fg and 0x00FFFFFF or 0x18000000 else Color.parseColor(if (dark) "#242631" else "#FFFFFF")
     val sub = Color.parseColor("#8B8FA3")
     val accent = Color.parseColor("#6C5CE7")
     fun dp(v: Int) = (v * c.resources.displayMetrics.density).toInt()
@@ -98,12 +99,13 @@ class Ui(private val c: Context) {
         minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
         setPadding(dp(14), dp(10), dp(14), dp(10))
         background = android.graphics.drawable.InsetDrawable(shape(if (primary) accent else card), dp(3))
+        setPadding(dp(16), dp(10), dp(16), dp(10))
         setOnClickListener { f() }
     }
 }
 
 class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
-    private val ui = Ui(context)
+    private val ui = Ui(context, true)
     private val store = Store(context)
     private val ime get() = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
         .filterIsInstance<LatinIME>().firstOrNull() ?: LatinIME.qusinInstance
@@ -127,35 +129,58 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
         orientation = VERTICAL
         setBackgroundColor(ui.bg)
         setPadding(ui.dp(6), ui.dp(2), ui.dp(6), ui.dp(2))
-        addView(toggle, LayoutParams(-2, -2))
-        val header = LinearLayout(context)
-        header.addView(modelButton, LayoutParams(0, -2, 1f))
-        header.addView(button("🕘") { showHistory() }.apply { contentDescription = t("Lịch sử") })
-        header.addView(button("＋") { stop(); chat = newChat(); render() }.apply { contentDescription = t("Chat mới") })
-        header.addView(button("⚙") {
+        visibility = GONE
+        val header = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        modelButton.isSingleLine = true
+        modelButton.ellipsize = android.text.TextUtils.TruncateAt.END
+        val model = LinearLayout(context)
+        model.addView(modelButton, LayoutParams(-2, dp(42)))
+        header.addView(model, LayoutParams(0, -2, 1f))
+        fun icon(glyph: String, label: String, f: () -> Unit) {
+            val b = button(glyph, false, f).apply { contentDescription = t(label); textSize = 18f; setPadding(0, 0, 0, 0) }
+            header.addView(b, LayoutParams(dp(42), dp(42)))
+        }
+        icon("↺", "Lịch sử") { showHistory() }
+        icon("＋", "Chat mới") { stop(); chat = newChat(); render() }
+        icon("⚙", "Cài đặt") {
             hide()
             context.startActivity(Intent(context, AiSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.apply { contentDescription = t("Cài đặt") })
+        }
+        icon("✕", "Đóng AI ✕") { hide() }
         body.addView(header)
         val h = resources.displayMetrics.heightPixels
         body.addView(scroll, LayoutParams(-1, (h * if (h > resources.displayMetrics.widthPixels) 0.21 else 0.12).toInt()))
         val chips = LinearLayout(context)
-        listOf("Dịch" to "Dịch sang tiếng Anh (nếu đã là tiếng Anh thì dịch sang tiếng Việt)",
-            "Sửa lỗi" to "Sửa lỗi chính tả và ngữ pháp, giữ nguyên ngôn ngữ",
+        val languages = mapOf("Việt" to "tiếng Việt", "Anh" to "tiếng Anh", "Trung" to "tiếng Trung giản thể",
+            "Hàn" to "tiếng Hàn", "Nhật" to "tiếng Nhật")
+        fun target() = store.p.getString("lang", null)?.takeIf { it in languages } ?: "Anh"
+        chips.addView(button(t("Dịch")) { quick("Dịch sang ${languages[target()]}. Chỉ trả về kết quả.") })
+        val pick = button("→ " + t(target()) + " ▾") {}
+        pick.setOnClickListener {
+            stop()
+            list.removeAllViews()
+            list.addView(text(t("Dịch sang")))
+            languages.keys.forEach { name ->
+                list.addView(button((if (name == target()) "● " else "") + t(name)) {
+                    store.p.edit().putString("lang", name).apply()
+                    pick.text = "→ " + t(name) + " ▾"
+                    render()
+                }, LayoutParams(-1, -2))
+            }
+            scroll.post { scroll.scrollTo(0, 0) }
+        }
+        chips.addView(pick)
+        listOf("Sửa lỗi" to "Sửa lỗi chính tả và ngữ pháp, giữ nguyên ngôn ngữ",
             "Viết lại" to "Viết lại cho tự nhiên, lịch sự, giữ nguyên ngôn ngữ",
             "Trả lời" to "Soạn câu trả lời ngắn cho tin nhắn sau, cùng ngôn ngữ",
             "Tóm tắt" to "Tóm tắt ngắn gọn, cùng ngôn ngữ").forEach { (label, order) ->
             chips.addView(button(t(label)) { quick("$order. Chỉ trả về kết quả.") })
         }
         body.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
-        for (b in listOf(toggle, modelButton)) {
-            b.setTextColor(Color.WHITE)
-            b.background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(ui.accent, Color.rgb(32, 156, 238))).apply { cornerRadius = dp(20).toFloat() }, dp(3))
-        }
         val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-        line.addView(input, LayoutParams(0, -2, 1f)); line.addView(send)
+        line.addView(input, LayoutParams(0, -2, 1f))
+        send.setPadding(0, 0, 0, 0); send.textSize = 18f
+        line.addView(send, LayoutParams(dp(48), dp(48)))
         body.addView(line)
         addView(body)
     }
@@ -177,7 +202,7 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
     private fun show() {
         val ime = ime ?: return
         if (ime.isSensitiveField) { Toast.makeText(context, t("AI tắt ở ô mật khẩu / ẩn danh"), Toast.LENGTH_SHORT).show(); return }
-        body.visibility = VISIBLE; toggle.text = t("Đóng AI ✕")
+        visibility = VISIBLE; body.visibility = VISIBLE; toggle.text = t("Đóng AI ✕")
         input.requestFocus()
         val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE }
         ime.setAiTarget(input.onCreateInputConnection(info))
@@ -188,7 +213,7 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
     fun hide() {
         if (body.visibility == GONE) return
         stop(); ime?.setAiTarget(null)
-        body.visibility = GONE; toggle.text = "✨ Qusin AI"
+        visibility = GONE; body.visibility = GONE; toggle.text = "✨ Qusin AI"
     }
 
     private fun quick(order: String) {
@@ -224,12 +249,14 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
         }
     }
 
+    fun flip() { if (body.visibility == GONE) show() else hide() }
+
     private fun render() {
         list.removeAllViews()
-        modelButton.text = store.get("model").ifEmpty { "Model" } + " ▾"
+        modelButton.text = "✦ " + store.get("model").removePrefix("models/").ifEmpty { "Model" } + "  ▾"
         val m = chat.getJSONArray("m")
         if (store.get("url").isEmpty() || store.get("model").isEmpty()) list.addView(text(t("Chưa cấu hình. Bấm Cài đặt.")))
-        else if (m.length() == 0) list.addView(text("✦ " + t("Mình giúp gì cho bạn?")))
+        else if (m.length() == 0) list.addView(TextView(context).apply { text = "✦\n" + t("Mình giúp gì cho bạn?"); textSize = 17f; gravity = android.view.Gravity.CENTER; setTextColor(ui.fg); setPadding(0, dp(18), 0, 0) }, LayoutParams(-1, -2))
         for (i in 0 until m.length()) {
             val o = m.getJSONObject(i)
             val c = o.getString("content")
@@ -324,6 +351,13 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
     }
 }
 
+class QusinKey(context: Context, attrs: AttributeSet?) : TextView(context, attrs) {
+    init {
+        setTextColor(Ui(context, true).fg)
+        setOnClickListener { rootView.findViewById<AiPanel>(helium314.keyboard.latin.R.id.qusin_ai)?.flip() }
+    }
+}
+
 class AiSettings : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -379,6 +413,12 @@ class AiSettings : Activity() {
 }
 
 private val TR = mapOf(
+    "Dịch sang" to arrayOf("Translate to","翻译为","번역 언어","翻訳先"),
+    "Việt" to arrayOf("Vietnamese","越南语","베트남어","ベトナム語"),
+    "Anh" to arrayOf("English","英语","영어","英語"),
+    "Trung" to arrayOf("Chinese","中文","중국어","中国語"),
+    "Hàn" to arrayOf("Korean","韩语","한국어","韓国語"),
+    "Nhật" to arrayOf("Japanese","日语","일본어","日本語"),
     "Dịch" to arrayOf("Translate","翻译","번역","翻訳"),
     "Sửa lỗi" to arrayOf("Fix","纠错","교정","校正"),
     "Viết lại" to arrayOf("Rewrite","改写","다시 쓰기","書き直す"),
