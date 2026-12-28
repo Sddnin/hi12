@@ -73,6 +73,18 @@ class ClipboardAdapter(
             }
             contentImageView = view.findViewById(R.id.clipboard_entry_image_content)
             clipboardLayoutParams.setItemProperties(view)
+            val d = view.resources.displayMetrics.density
+            val tint = itemTextColor and 0x00FFFFFF
+            val card = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 12 * d
+                setColor(tint or 0x0F000000)
+                setStroke((1.2f * d).toInt(), tint or 0x66000000)
+            }
+            val inset = (3 * d).toInt()
+            view.background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(tint or 0x33000000), card, null), inset)
+            val pad = (10 * d).toInt()
+            view.setPadding(pad, pad, pad, pad)
             val colors = Settings.getValues().mColors
             colors.setColor(pinnedIconView, ColorType.CLIPBOARD_PIN)
         }
