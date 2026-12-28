@@ -16,7 +16,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <application android:usesCleartextTraffic="true" android:label="Qusin AI"
+    <application android:usesCleartextTraffic="true" android:label="@string/english_ime_name"
             android:name="helium314.keyboard.latin.App"
             android:icon="@drawable/qusin_icon"
             android:roundIcon="@drawable/qusin_icon"
@@ -31,7 +31,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 
         <!-- Services -->
         <service android:name="LatinIME"
-                android:label="Qusin AI"
+                android:label="@string/english_ime_name"
                 android:permission="android.permission.BIND_INPUT_METHOD"
                 android:directBootAware="true"
                 android:exported="true">
@@ -125,7 +125,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/gesture_data_path"/>
         </provider>
-        <activity android:name="helium314.keyboard.latin.ai.AiSettings" android:label="Qusin AI" android:exported="false" android:theme="@android:style/Theme.DeviceDefault" />
+        <activity android:name="helium314.keyboard.latin.ai.AiSettings" android:label="@string/english_ime_name" android:exported="false" android:theme="@android:style/Theme.DeviceDefault" />
     </application>
 
     <queries>

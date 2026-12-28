@@ -24,6 +24,21 @@ import kotlinx.coroutines.runBlocking
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "qusin-crash-${System.currentTimeMillis()}.txt")
+                        put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    }
+                    contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)?.let { uri ->
+                        contentResolver.openOutputStream(uri)?.use { it.write(error.stackTraceToString().toByteArray()) }
+                    }
+                }
+            }
+            previous?.uncaughtException(thread, error)
+        }
         app = this
         val ctx: Context = this
         DebugFlags.init(this) // needed by several other inits, so do it first
