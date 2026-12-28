@@ -1,9 +1,0 @@
-win-chance: 0.5
-streak-timeout-seconds: 5
-# Tỉ lệ hiệu ứng (trọng số)
-good: {CRIT: 25, LIFESTEAL: 10, THORNS: 10, LIGHTNING: 8, FREEZE: 8, LAUNCH: 7, BURN: 8, POISON: 8, DISARM: 5, INVIS: 5, EXPLODE: 4, JACKPOT: 2}
-bad: {BACKFIRE: 25, SLOW: 15, HUNGER: 15, BLIND: 10, HEAL_ENEMY: 10, SWAP: 10, ZOMBIE: 10, DROP: 5}
-boom:
-  height: 25
-  radius: 3
-  fall-damage: true
