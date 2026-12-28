@@ -43,6 +43,18 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
     }
 
     companion object {
+        val QUSIN_THEMES = mapOf(
+            "Tím đêm" to "BB86FC 1A1625 2D2640 453A66 F2EEFF",
+            "Bạc hà" to "00A878 E6F7F1 FFFFFF BFE8DA 12372A",
+            "Hoa đào" to "E75480 FFF0F4 FFFFFF FFD1DE 4A1F2D",
+            "Biển sâu" to "38BDF8 0B1724 16283D 24405F E6F4FF",
+            "Cà phê sữa" to "A9744F F3E9DF FFFBF7 DCC6B0 3E2C1F",
+            "Neon" to "39FF14 0A0A0A 17171F 26263A EFFFF0",
+            "Hoàng hôn" to "FF8A50 2B1B2F 46294A 6B3654 FFF1E8",
+            "Trời xanh" to "2563EB EAF2FF FFFFFF C9DBFF 14284B",
+            "Rừng đêm" to "A3E635 101A12 1E2E21 2F4734 ECF7E8",
+            "Than chì" to "FFC857 202124 33353A 4A4D55 FFFFFF",
+        )
         // old themes, now called styles
         const val STYLE_MATERIAL = "Material"
         const val STYLE_HOLO = "Holo"
@@ -81,7 +93,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             THEME_OCEAN,
             if (!isNight) THEME_SAND else null,
             THEME_VIOLETTE
-        )
+        ) + QUSIN_THEMES.keys
         val STYLES = arrayOf(STYLE_MATERIAL, STYLE_HOLO, STYLE_ROUNDED)
 
         // These should be aligned with Keyboard.themeId and Keyboard.Case.keyboardTheme
@@ -288,6 +300,11 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.BLACK,
                     keyboardBackground = backgroundImage
                 )
+                in QUSIN_THEMES.keys -> {
+                    val c = QUSIN_THEMES.getValue(themeName).split(" ").map { Color.parseColor("#$it") }
+                    DefaultColors(themeStyle, hasBorders, c[0], c[1], c[2], c[3], c[2], c[4], c[4],
+                        keyboardBackground = backgroundImage)
+                }
                 THEME_OCEAN -> DefaultColors(
                     themeStyle,
                     hasBorders,

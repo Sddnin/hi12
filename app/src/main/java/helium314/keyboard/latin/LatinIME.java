@@ -693,6 +693,14 @@ public class LatinIME extends InputMethodService implements
                 t.startOffset + t.selectionStart, t.startOffset + t.selectionEnd, false);
     }
 
+    public String appText() {
+        final android.view.inputmethod.InputConnection ic = super.getCurrentInputConnection();
+        if (ic == null) return "";
+        CharSequence s = ic.getSelectedText(0);
+        if (s == null || s.length() == 0) s = ic.getTextBeforeCursor(2000, 0);
+        return s == null ? "" : s.toString().trim();
+    }
+
     public void insertFromAi(final String text, final View chatInput) {
         setAiTarget(null);
         final android.view.inputmethod.InputConnection app = getCurrentInputConnection();

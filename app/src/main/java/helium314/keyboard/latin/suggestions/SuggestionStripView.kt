@@ -543,7 +543,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         view.setOnLongClickListener(this)
         (view.layoutParams as LinearLayout.LayoutParams).weight = 1f
         colors.setColor(view, ColorType.TOOL_BAR_KEY)
-        colors.setBackground(view, ColorType.STRIP_BACKGROUND)
+        val d = view.resources.displayMetrics.density
+        val tint = colors.get(ColorType.TOOL_BAR_KEY) and 0x00FFFFFF
+        val chip = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 14 * d; setColor(tint or 0x1C000000) }
+        view.background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(tint or 0x40000000), chip, null),
+            (3 * d).toInt(), (5 * d).toInt(), (3 * d).toInt(), (5 * d).toInt())
+        view.setPadding(0, 0, 0, 0)
     }
 
     companion object {

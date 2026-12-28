@@ -83,44 +83,95 @@ fun HttpURLConnection.check() {
     if (responseCode !in 200..299) error("HTTP $responseCode: " + errorStream?.bufferedReader()?.readText()?.take(300))
 }
 
+class Ui(private val c: Context) {
+    private val dark = c.resources.configuration.uiMode and 0x30 == 0x20
+    val bg = Color.parseColor(if (dark) "#14151B" else "#F3F4FA")
+    val card = Color.parseColor(if (dark) "#242631" else "#FFFFFF")
+    val fg = Color.parseColor(if (dark) "#F1F2F8" else "#1C1D26")
+    val sub = Color.parseColor("#8B8FA3")
+    val accent = Color.parseColor("#6C5CE7")
+    fun dp(v: Int) = (v * c.resources.displayMetrics.density).toInt()
+    fun shape(color: Int, r: Int = 18) = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
+    fun button(label: String, primary: Boolean = false, f: () -> Unit) = Button(c).apply {
+        text = label; isAllCaps = false; textSize = 13f; stateListAnimator = null
+        setTextColor(if (primary) Color.WHITE else fg)
+        minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = android.graphics.drawable.InsetDrawable(shape(if (primary) accent else card), dp(3))
+        setOnClickListener { f() }
+    }
+}
+
 class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
+    private val ui = Ui(context)
     private val store = Store(context)
     private val ime get() = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
         .filterIsInstance<LatinIME>().firstOrNull() ?: LatinIME.qusinInstance
     private val body = LinearLayout(context).apply { orientation = VERTICAL; visibility = GONE }
     private val list = LinearLayout(context).apply { orientation = VERTICAL }
     private val scroll = ScrollView(context).apply { addView(list) }
-    private val input = EditText(context).apply { hint = t("Hỏi Qusin AI…"); maxLines = 2; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
+    private val input = EditText(context).apply {
+        hint = t("Hỏi Qusin AI…"); maxLines = 3; textSize = 15f
+        setTextColor(ui.fg); setHintTextColor(ui.sub)
+        background = ui.shape(ui.card, 22); setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10))
+    }
     private var chat = newChat()
     @Volatile private var running: HttpURLConnection? = null
     @Volatile private var cancelled = false
-    private val send = button(t("Gửi")) { if (running == null) ask() else stop() }
+    private val send = button("➤", true) { if (running == null) ask() else stop() }
     private val toggle = button("✨ Qusin AI") { if (body.visibility == GONE) show() else hide() }
 
     private val modelButton = button("Model") { pickModel() }
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(Color.rgb(32, 33, 36))
-        addView(toggle, LayoutParams(-1, dp(40)))
-        body.addView(modelButton)
-        body.addView(row(button(t("Lịch sử")) { showHistory() }, button(t("Chat mới")) { stop(); chat = newChat(); render() },
-            button(t("Cài đặt")) {
-                hide()
-                context.startActivity(Intent(context, AiSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }))
+        setBackgroundColor(ui.bg)
+        setPadding(ui.dp(6), ui.dp(2), ui.dp(6), ui.dp(2))
+        addView(toggle, LayoutParams(-2, -2))
+        val header = LinearLayout(context)
+        header.addView(modelButton, LayoutParams(0, -2, 1f))
+        header.addView(button("🕘") { showHistory() }.apply { contentDescription = t("Lịch sử") })
+        header.addView(button("＋") { stop(); chat = newChat(); render() }.apply { contentDescription = t("Chat mới") })
+        header.addView(button("⚙") {
+            hide()
+            context.startActivity(Intent(context, AiSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.apply { contentDescription = t("Cài đặt") })
+        body.addView(header)
         val h = resources.displayMetrics.heightPixels
-        body.addView(scroll, LayoutParams(-1, (h * if (h > resources.displayMetrics.widthPixels) 0.22 else 0.15).toInt()))
-        val line = LinearLayout(context)
+        body.addView(scroll, LayoutParams(-1, (h * if (h > resources.displayMetrics.widthPixels) 0.21 else 0.12).toInt()))
+        val chips = LinearLayout(context)
+        listOf("Dịch" to "Dịch sang tiếng Anh (nếu đã là tiếng Anh thì dịch sang tiếng Việt)",
+            "Sửa lỗi" to "Sửa lỗi chính tả và ngữ pháp, giữ nguyên ngôn ngữ",
+            "Viết lại" to "Viết lại cho tự nhiên, lịch sự, giữ nguyên ngôn ngữ",
+            "Trả lời" to "Soạn câu trả lời ngắn cho tin nhắn sau, cùng ngôn ngữ",
+            "Tóm tắt" to "Tóm tắt ngắn gọn, cùng ngôn ngữ").forEach { (label, order) ->
+            chips.addView(button(t(label)) { quick("$order. Chỉ trả về kết quả.") })
+        }
+        body.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
+        for (b in listOf(toggle, modelButton)) {
+            b.setTextColor(Color.WHITE)
+            b.background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(ui.accent, Color.rgb(32, 156, 238))).apply { cornerRadius = dp(20).toFloat() }, dp(3))
+        }
+        val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         line.addView(input, LayoutParams(0, -2, 1f)); line.addView(send)
         body.addView(line)
         addView(body)
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun button(t: String, f: () -> Unit) = Button(context).apply { text = t; isAllCaps = false; setOnClickListener { f() } }
-    private fun row(vararg v: View) = LinearLayout(context).apply { v.forEach { addView(it, LayoutParams(0, -2, 1f)) } }
-    private fun text(t: String) = TextView(context).apply { text = t; setTextColor(Color.WHITE); setPadding(dp(8), dp(4), dp(8), dp(4)) }
+    private fun dp(v: Int) = ui.dp(v)
+    private fun button(label: String, primary: Boolean = false, f: () -> Unit) = ui.button(label, primary, f)
+    private fun row(vararg v: View) = LinearLayout(context).apply { v.forEach { addView(it) } }
+    private fun text(value: String, me: Boolean = false) = TextView(context).apply {
+        text = value; textSize = 14.5f; setTextColor(if (me) Color.WHITE else ui.fg)
+        background = ui.shape(if (me) ui.accent else ui.card)
+        setPadding(dp(14), dp(9), dp(14), dp(9))
+        layoutParams = LayoutParams(-2, -2).apply {
+            gravity = if (me) android.view.Gravity.END else android.view.Gravity.START
+            setMargins(if (me) dp(48) else 0, dp(3), if (me) 0 else dp(32), dp(3))
+        }
+    }
     private fun newChat() = JSONObject().put("id", System.currentTimeMillis()).put("m", JSONArray())
 
     private fun show() {
@@ -138,6 +189,21 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
         if (body.visibility == GONE) return
         stop(); ime?.setAiTarget(null)
         body.visibility = GONE; toggle.text = "✨ Qusin AI"
+    }
+
+    private fun quick(order: String) {
+        if (running != null) return
+        val source = input.text.toString().trim().ifEmpty { ime?.appText().orEmpty() }
+        if (source.isEmpty()) Toast.makeText(context, t("Chưa có văn bản"), Toast.LENGTH_SHORT).show()
+        else ask("$order\n\n$source")
+    }
+
+    private fun retry() {
+        val m = chat.getJSONArray("m")
+        if (running != null || m.length() < 2) return
+        val question = m.getJSONObject(m.length() - 2).getString("content")
+        m.remove(m.length() - 1); m.remove(m.length() - 1)
+        ask(question)
     }
 
     private fun pickModel() {
@@ -163,15 +229,17 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
         modelButton.text = store.get("model").ifEmpty { "Model" } + " ▾"
         val m = chat.getJSONArray("m")
         if (store.get("url").isEmpty() || store.get("model").isEmpty()) list.addView(text(t("Chưa cấu hình. Bấm Cài đặt.")))
+        else if (m.length() == 0) list.addView(text("✦ " + t("Mình giúp gì cho bạn?")))
         for (i in 0 until m.length()) {
             val o = m.getJSONObject(i)
             val c = o.getString("content")
             val me = o.getString("role") == "user"
-            list.addView(text((if (me) t("Bạn: ") else "AI: ") + c))
+            list.addView(text(c, me))
             if (!me) list.addView(row(button(t("Chèn")) { ime?.insertFromAi(c, input) }, button(t("Sao chép")) {
                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("AI", c))
             }))
         }
+        if (m.length() >= 2) list.addView(button("↻ " + t("Thử lại")) { retry() }, LayoutParams(-2, -2))
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
@@ -209,21 +277,21 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
         running?.let { thread { it.disconnect() } }
     }
 
-    private fun ask() {
-        val q = input.text.toString().trim()
+    private fun ask(preset: String? = null) {
+        val q = preset ?: input.text.toString().trim()
         if (q.isEmpty() || store.get("url").isEmpty() || store.get("model").isEmpty()) return render()
         input.setText(""); ime?.setAiTarget(null); show()
         val target = chat
         val m = target.getJSONArray("m")
         m.put(JSONObject().put("role", "user").put("content", q))
         render()
-        val answer = text("AI: …"); list.addView(answer)
+        val answer = text("●●●"); list.addView(answer)
         val req = JSONArray()
         store.get("system").takeIf { it.isNotBlank() }?.let { req.put(JSONObject().put("role", "system").put("content", it)) }
         for (i in 0 until m.length()) req.put(m.getJSONObject(i))
         val payload = JSONObject().put("model", store.get("model")).put("stream", true).put("messages", req).toString()
-        cancelled = false; send.text = t("Dừng")
-        val conn = runCatching { store.open("/chat/completions") }.getOrElse { send.text = t("Gửi"); answer.text = "${t("Lỗi")}: ${it.message}"; return }
+        cancelled = false; send.text = "■"
+        val conn = runCatching { store.open("/chat/completions") }.getOrElse { send.text = "➤"; answer.text = "${t("Lỗi")}: ${it.message}"; return }
         running = conn
         thread {
             val out = StringBuilder()
@@ -240,12 +308,12 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
                         if (d.isNull("content")) continue
                         out.append(d.getString("content"))
                         val now = out.toString()
-                        post { answer.text = "AI: $now"; scroll.fullScroll(View.FOCUS_DOWN) }
+                        post { answer.text = now; scroll.fullScroll(View.FOCUS_DOWN) }
                     }
                 }
             }.exceptionOrNull()
             post {
-                running = null; send.text = t("Gửi")
+                running = null; send.text = "➤"
                 if (out.isNotEmpty()) m.put(JSONObject().put("role", "assistant").put("content", out.toString()))
                 if (chat === target) {
                     save(); render()
@@ -260,11 +328,17 @@ class AiSettings : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val s = Store(this)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; setPadding(48, 48, 48, 48) }
+        val ui = Ui(this)
+        window.decorView.setBackgroundColor(ui.bg)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(24)) }
+        root.addView(TextView(this).apply { text = "✦ Qusin AI"; textSize = 28f; setTextColor(ui.fg); setPadding(0, 0, 0, ui.dp(12)) })
         fun field(label: String, value: String) = EditText(this).also {
-            root.addView(TextView(this).apply { text = label }); it.setText(value); root.addView(it)
+            root.addView(TextView(this).apply { text = label; textSize = 12f; setTextColor(ui.sub); setPadding(ui.dp(4), ui.dp(12), 0, ui.dp(4)) })
+            it.setText(value); it.setTextColor(ui.fg); it.textSize = 15f
+            it.background = ui.shape(ui.card, 14); it.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
+            root.addView(it)
         }
-        val profile = Button(this).apply { text = s.profileName(s.n) + " ▾" }
+        val profile = ui.button(s.profileName(s.n) + " ▾") {}
         root.addView(profile)
         val name = field(t("Tên hồ sơ"), s.profileName(s.n))
         val url = field("Base URL (vd. https://api.openai.com/v1)", s.get("url"))
@@ -285,7 +359,7 @@ class AiSettings : Activity() {
                 s.n = i; recreate()
             }.show()
         }
-        root.addView(Button(this).apply { text = t("Tải model / Kiểm tra kết nối"); setOnClickListener {
+        root.addView(ui.button(t("Tải model / Kiểm tra kết nối"), false) {}.apply { setOnClickListener {
             save()
             thread {
                 val r = runCatching {
@@ -299,12 +373,20 @@ class AiSettings : Activity() {
                 }
             }
         } })
-        root.addView(Button(this).apply { text = t("Lưu"); setOnClickListener { save(); finish() } })
-        setContentView(ScrollView(this).apply { addView(root) })
+        root.addView(ui.button(t("Lưu"), true) {}.apply { setOnClickListener { save(); finish() } })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(root) })
     }
 }
 
 private val TR = mapOf(
+    "Dịch" to arrayOf("Translate","翻译","번역","翻訳"),
+    "Sửa lỗi" to arrayOf("Fix","纠错","교정","校正"),
+    "Viết lại" to arrayOf("Rewrite","改写","다시 쓰기","書き直す"),
+    "Trả lời" to arrayOf("Reply","回复","답장","返信"),
+    "Tóm tắt" to arrayOf("Summarize","总结","요약","要約"),
+    "Thử lại" to arrayOf("Retry","重试","다시 시도","再試行"),
+    "Chưa có văn bản" to arrayOf("No text yet","没有文本","텍스트 없음","テキストがありません"),
+    "Mình giúp gì cho bạn?" to arrayOf("How can I help?","需要什么帮助？","무엇을 도와드릴까요?","ご用件は？"),
     "Gửi" to arrayOf("Send","发送","보내기","送信"),
     "Dừng" to arrayOf("Stop","停止","중지","停止"),
     "Hỏi Qusin AI…" to arrayOf("Ask Qusin AI…","向 Qusin AI 提问…","Qusin AI에게 묻기…","Qusin AI に質問…"),
