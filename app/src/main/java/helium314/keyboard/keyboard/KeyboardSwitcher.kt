@@ -376,6 +376,8 @@ class KeyboardSwitcher private constructor() {
         reloadKeyboard()
     }
 
+    fun qusinHideKeyboard() = latinIME.requestHideSelf(0)
+
     fun reloadKeyboard() {
         if (inputView == null) return
         emojiPalettes?.clearKeyboardCache()

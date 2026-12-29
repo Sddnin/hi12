@@ -35,7 +35,15 @@ object FloatingKeyboardUtils {
                 ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
             windowFrame.bottom -= navBarBottom
         }
-        extraHeight = getSuggestionStripHeight(view.resources) + getFloatingHandleHeight(view.resources)
+        extraHeight = getSuggestionStripHeight(view.resources) + getFloatingHandleHeight(view.resources) +
+            (view.findViewById<View>(R.id.qusin_ai)?.takeIf { it.isVisible }?.height ?: 0)
+        // bo góc như Gboard
+        val radius = 24 * view.resources.displayMetrics.density
+        view.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: android.graphics.Outline) =
+                outline.setRoundRect(0, 0, v.width, v.height, radius)
+        }
+        view.clipToOutline = true
         val (x, y) = readPosition(
             view.context,
             windowFrame.right - windowFrame.left - Settings.getValues().mFloatingWidth,
@@ -49,6 +57,12 @@ object FloatingKeyboardUtils {
         view.findViewById<View>(R.id.float_handle_container)?.isVisible = true
         view.findViewById<ImageView>(R.id.drag_handle)?.setDragListener(view)
         view.findViewById<ImageView>(R.id.resize_handle)?.setResizeListener(lp)
+        val tint = Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.KEY_TEXT)
+        for (id in intArrayOf(R.id.resize_handle, R.id.drag_handle, R.id.qusin_hide))
+            view.findViewById<ImageView>(id)?.setColorFilter(tint)
+        view.findViewById<View>(R.id.qusin_hide)?.setOnClickListener {
+            KeyboardSwitcher.getInstance().qusinHideKeyboard()
+        }
     }
 
     @JvmStatic
@@ -62,6 +76,7 @@ object FloatingKeyboardUtils {
         lp.leftMargin = 0
         lp.topMargin = 0
         view.findViewById<View>(R.id.float_handle_container)?.isGone = true
+        view.clipToOutline = false
     }
 
     @JvmStatic
@@ -73,7 +88,7 @@ object FloatingKeyboardUtils {
         val maxX = maxX.coerceAtLeast(0)
         val maxY = maxY.coerceAtLeast(0)
         val width = context.resources.displayMetrics.widthPixels
-        val x = context.prefs().getInt(Settings.PREF_FLOATING_POS_X_PREFIX + width, width / 2)
+        val x = context.prefs().getInt(Settings.PREF_FLOATING_POS_X_PREFIX + width, width * 15 / 100)
         val y = context.prefs().getInt(Settings.PREF_FLOATING_POS_Y_PREFIX + width, context.resources.displayMetrics.heightPixels / 2)
         if (x > maxX || y > maxY)
             savePosition(context, maxX, maxY)
@@ -104,6 +119,8 @@ object FloatingKeyboardUtils {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.rawX
                     startY = event.rawY
+                    positionX = lp.leftMargin.toFloat()
+                    positionY = lp.topMargin.toFloat()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -131,44 +148,39 @@ object FloatingKeyboardUtils {
     private fun View.setResizeListener(lp: ViewGroup.MarginLayoutParams) {
         var startX = 0f
         var startY = 0f
-        val scale = 3 / context.resources.displayMetrics.density
+        var startWidth = 0
+        var startHeight = 0
         setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.rawX
                     startY = event.rawY
+                    startWidth = Settings.getValues().mFloatingWidth
+                    startHeight = actualFloatingHeight
                     true
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - startX
-                    val dy = event.rawY - startY
-                    startX = event.rawX
-                    startY = event.rawY
+                MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                    // tính từ lúc chạm xuống; nếu chạm mép màn hình thì đẩy cửa sổ vào trong
                     val availableWidth = windowFrame.right - windowFrame.left
                     val availableHeight = windowFrame.bottom - windowFrame.top
-                    val maxWidth = (availableWidth * 0.9f).toInt()
-                    val maxHeight = (availableHeight * 0.9f).toInt()
-                    // min size should be independent of orientation
-                    val minWidth = (minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * 0.2)
-                        .toInt().coerceAtLeast(200)
-                    val minHeight = (minWidth * 0.75).toInt()
-                    // avoid setting window outside windowFrame, view behaves strange otherwise
-                    val newWidth = (Settings.getValues().mFloatingWidth + dx / scale).toInt()
-                        .coerceIn(minWidth, maxWidth)
-                        .coerceAtMost(availableWidth - lp.leftMargin)
-                    val newHeight = (actualFloatingHeight + dy / scale).toInt()
-                        .coerceIn(minHeight, maxHeight)
-                        .coerceAtMost(availableHeight - extraHeight.toInt() - lp.topMargin)
+                    val screen = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+                    val minWidth = (screen * 0.5f).toInt()
+                    val maxWidth = (availableWidth * 0.95f).toInt().coerceAtLeast(minWidth)
+                    val minHeight = (screen * 0.35f).toInt()
+                    val maxHeight = (availableHeight * 0.6f).toInt().coerceAtLeast(minHeight)
+                    val newWidth = (startWidth + (event.rawX - startX).toInt()).coerceIn(minWidth, maxWidth)
+                    val newHeight = (startHeight + (event.rawY - startY).toInt()).coerceIn(minHeight, maxHeight)
+                    lp.leftMargin = lp.leftMargin.coerceAtMost((availableWidth - newWidth).coerceAtLeast(0))
+                    lp.topMargin = lp.topMargin
+                        .coerceAtMost((availableHeight - extraHeight.toInt() - newHeight).coerceAtLeast(0))
+                    savePosition(context, lp.leftMargin, lp.topMargin)
                     setFloatingSize(context, newWidth, newHeight)
                     KeyboardSwitcher.getInstance().reloadKeyboard()
-                    // updating window is done in updateFloating, called by reloadKeyboard
                     true
                 }
                 else -> false
             }
         }
     }
-
-    // mFloatingHeight does not consider whether everything or only the toolbar is shown
     private val actualFloatingHeight get() = if (Settings.getInstance().readShowToolbarOnly()) 0 else Settings.getValues().mFloatingHeight
 }

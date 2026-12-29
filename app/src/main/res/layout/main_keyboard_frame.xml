@@ -87,16 +87,28 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
         <ImageView
-            android:id="@+id/resize_handle"
+            android:id="@+id/qusin_hide"
+            android:layout_width="0dp"
             android:layout_weight="1"
-            android:layout_width="wrap_content"
             android:layout_height="@dimen/config_floating_handle_height"
-            android:src="@drawable/ic_arrow_horizontal"/>
+            android:scaleType="center"
+            android:contentDescription="Ẩn bàn phím"
+            android:src="@drawable/qusin_down"/>
         <ImageView
             android:id="@+id/drag_handle"
-            android:layout_weight="1"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
+            android:layout_weight="2"
             android:layout_height="@dimen/config_floating_handle_height"
-            android:src="@drawable/ic_drag_indicator"/>
-    </LinearLayout>
+            android:scaleType="center"
+            android:contentDescription="Kéo để di chuyển"
+            android:src="@drawable/qusin_pill"/>
+        <ImageView
+            android:id="@+id/resize_handle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="@dimen/config_floating_handle_height"
+            android:scaleType="center"
+            android:contentDescription="Kéo để đổi cỡ"
+            android:src="@drawable/qusin_resize"/>
+        </LinearLayout>
 </LinearLayout>
