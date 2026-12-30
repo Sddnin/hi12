@@ -15,6 +15,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application android:usesCleartextTraffic="true" android:label="@string/english_ime_name"
             android:name="helium314.keyboard.latin.App"
@@ -127,9 +128,11 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         </provider>
         <activity android:name="helium314.keyboard.latin.ai.AiSettings" android:label="@string/english_ime_name" android:exported="false" android:theme="@android:style/Theme.DeviceDefault" />
     <activity android:name="helium314.keyboard.latin.ai.ClipEdit" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="stateVisible|adjustResize" android:theme="@android:style/Theme.DeviceDefault.Dialog" />
+    <activity android:name="helium314.keyboard.latin.ai.MicPermission" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 
     <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- To detect other IMEs -->
         <intent>
             <!-- changed to * as it's supposed to help with finding other keyboard apps, see https://github.com/HeliBorg/HeliBoard/issues/1340 -->
