@@ -225,9 +225,11 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
 
     private fun retry() {
         val m = chat.getJSONArray("m")
-        if (running != null || m.length() < 2) return
-        val question = m.getJSONObject(m.length() - 2).getString("content")
-        m.remove(m.length() - 1); m.remove(m.length() - 1)
+        if (running != null || m.length() == 0) return
+        if (m.getJSONObject(m.length() - 1).getString("role") == "assistant") m.remove(m.length() - 1)
+        if (m.length() == 0) return
+        val question = m.getJSONObject(m.length() - 1).getString("content")
+        m.remove(m.length() - 1)
         ask(question)
     }
 
@@ -312,22 +314,42 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
         val answer = text("●●●"); list.addView(answer)
         val req = JSONArray()
         store.get("system").takeIf { it.isNotBlank() }?.let { req.put(JSONObject().put("role", "system").put("content", it)) }
-        for (i in 0 until m.length()) req.put(m.getJSONObject(i))
-        val payload = JSONObject().put("model", store.get("model")).put("stream", true).put("messages", req).toString()
+        for (i in maxOf(0, m.length() - 12) until m.length()) req.put(m.getJSONObject(i))
+        val body = JSONObject().put("model", store.get("model")).put("stream", true).put("messages", req)
+        val plain = body.toString()
+        val gemini = store.get("url").contains("generativelanguage.googleapis.com")
+        val payload = if (gemini) body.put("reasoning_effort", "low").toString() else plain
         cancelled = false; send.text = "■"
         val conn = runCatching { store.open("/chat/completions") }.getOrElse { send.text = "➤"; answer.text = "${t("Lỗi")}: ${it.message}"; return }
         running = conn
+        val start = System.currentTimeMillis()
+        postDelayed(object : Runnable {
+            override fun run() {
+                if (running == null || !answer.text.startsWith("●")) return
+                answer.text = "●●● ${(System.currentTimeMillis() - start) / 1000}s"
+                postDelayed(this, 1000)
+            }
+        }, 1000)
         thread {
             val out = StringBuilder()
+            val raw = StringBuilder()
             val err = runCatching {
-                conn.requestMethod = "POST"; conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.outputStream.use { it.write(payload.toByteArray()) }
-                conn.check()
-                conn.inputStream.bufferedReader().useLines { lines ->
+                var c = conn
+                fun request(json: String) {
+                    c.requestMethod = "POST"; c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.outputStream.use { it.write(json.toByteArray()) }
+                }
+                request(payload)
+                // model không nhận reasoning_effort thì gửi lại bản thường
+                if (gemini && c.responseCode == 400 && !cancelled) {
+                    c = store.open("/chat/completions"); running = c; request(plain)
+                }
+                c.check()
+                c.inputStream.bufferedReader().useLines { lines ->
                     for (l in lines) {
                         if (cancelled || l == "data: [DONE]") break
-                        if (!l.startsWith("data:")) continue
+                        if (!l.startsWith("data:")) { raw.append(l); continue }
                         val d = JSONObject(l.substring(5)).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
                         if (d.isNull("content")) continue
                         out.append(d.getString("content"))
@@ -335,6 +357,16 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
                         post { answer.text = now; scroll.fullScroll(View.FOCUS_DOWN) }
                     }
                 }
+                // máy chủ không stream: đọc nguyên câu trả lời
+                if (out.isEmpty() && !cancelled) {
+                    val whole = runCatching {
+                        JSONObject(raw.toString()).getJSONArray("choices").getJSONObject(0)
+                            .getJSONObject("message").getString("content")
+                    }.getOrNull()
+                    if (whole.isNullOrBlank() || whole == "null") error(t("Model không trả về nội dung, hãy thử model khác"))
+                    out.append(whole)
+                }
+                Unit
             }.exceptionOrNull()
             post {
                 running = null; send.text = "➤"
@@ -413,6 +445,7 @@ class AiSettings : Activity() {
 }
 
 private val TR = mapOf(
+    "Model không trả về nội dung, hãy thử model khác" to arrayOf("The model returned nothing, try another one","模型没有返回内容，请换一个","모델이 응답하지 않았습니다. 다른 모델을 사용하세요","モデルが応答しませんでした。別のモデルをお試しください"),
     "Ghim" to arrayOf("Pin","置顶","고정","固定"),
     "Bỏ ghim" to arrayOf("Unpin","取消置顶","고정 해제","固定解除"),
     "Sửa" to arrayOf("Edit","编辑","편집","編集"),

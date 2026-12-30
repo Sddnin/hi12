@@ -34,21 +34,24 @@ fun getTransitionAnimationScale(context: Context) =
     Global.getFloat(context.contentResolver, Global.TRANSITION_ANIMATION_SCALE, 1f)
 
 fun isFloatingKeyboardEnabled(context: Context) =
-    context.prefs().getBoolean(Settings.PREF_FLOATING_ENABLED_PREFIX + context.resources.displayMetrics.widthPixels, false)
+    context.prefs().getBoolean(Settings.PREF_FLOATING_ENABLED_PREFIX, false)
 
 fun setFloatingKeyboardEnabled(context: Context, enabled: Boolean) =
-    context.prefs().edit { putBoolean(Settings.PREF_FLOATING_ENABLED_PREFIX + context.resources.displayMetrics.widthPixels, enabled) }
+    context.prefs().edit { putBoolean(Settings.PREF_FLOATING_ENABLED_PREFIX, enabled) }
 
 fun readFloatingHeight(context: Context): Int {
     val screenWidth = context.resources.displayMetrics.widthPixels
     val key = Settings.PREF_FLOATING_HEIGHT_PREFIX + screenWidth
-    return context.prefs().getInt(key, context.resources.displayMetrics.heightPixels * 22 / 100)
+    val short = minOf(screenWidth, context.resources.displayMetrics.heightPixels)
+    return context.prefs().getInt(key, short * 45 / 100).coerceAtLeast(short * 35 / 100)
 }
 
 fun readFloatingWidth(context: Context): Int {
     val screenWidth = context.resources.displayMetrics.widthPixels
     val key = Settings.PREF_FLOATING_WIDTH_PREFIX + screenWidth
-    return context.prefs().getInt(key, screenWidth * 7 / 10)
+    val screenHeight = context.resources.displayMetrics.heightPixels
+    // ngang: rộng bằng cạnh ngắn; dọc: 70% màn hình
+    return context.prefs().getInt(key, if (screenWidth > screenHeight) screenHeight else screenWidth * 7 / 10)
 }
 
 fun setFloatingSize(context: Context, width: Int, height: Int) {
