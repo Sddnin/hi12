@@ -311,15 +311,41 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
     }
 
     // Model cố định theo hồ sơ, chỉ đổi trong Cài đặt
+    private fun labelled(icon: android.graphics.drawable.Drawable, size: Int, label: String): CharSequence {
+        icon.setBounds(0, 0, dp(size), dp(size))
+        return android.text.SpannableString("   $label").apply {
+            setSpan(android.text.style.ImageSpan(icon), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    // Viền chuyển màu cho hồ sơ đang chọn
+    private fun selected(): android.graphics.drawable.Drawable {
+        val border = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.rgb(190, 160, 245), Color.rgb(140, 214, 214))).apply { cornerRadius = dp(24).toFloat() }
+        val layers = android.graphics.drawable.LayerDrawable(arrayOf(border, ui.shape(ui.bg, 22), ui.shape(0x40FFFFFF, 22)))
+        layers.setLayerInset(1, dp(2), dp(2), dp(2), dp(2)); layers.setLayerInset(2, dp(2), dp(2), dp(2), dp(2))
+        return android.graphics.drawable.InsetDrawable(layers, dp(3))
+    }
+
+    private fun wide(label: String, f: () -> Unit) = pill(label, 0, f).apply { textSize = 15f }
+
+    // Model cố định theo hồ sơ, chỉ đổi trong Cài đặt
     private fun pickModel() {
         stop()
         list.removeAllViews()
-        list.addView(text(t("Hồ sơ")))
+        list.addView(wide(t("Hồ sơ")) {}, LayoutParams(-2, dp(46)))
         val current = store.n
         for (i in 0 until store.count) {
             store.n = i
-            val label = (if (i == current) "● " else "") + store.profileName(i)
-            list.addView(button(label) { store.n = i; render() }, LayoutParams(-1, -2))
+            val name = store.profileName(i)
+            val item = wide(name) { store.n = i; render() }
+            if (i == current) {
+                val dot = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.rgb(38, 190, 170), Color.rgb(150, 60, 230))).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+                item.text = labelled(dot, 14, name)
+                item.background = selected()
+            }
+            list.addView(item, LayoutParams(-1, dp(48)))
         }
         store.n = current
         scroll.post { scroll.scrollTo(0, 0) }
@@ -359,20 +385,32 @@ class AiPanel(context: Context, attrs: AttributeSet?) : LinearLayout(context, at
         val q = input.text.toString().trim()
         val h = store.history
         list.removeAllViews()
-        list.addView(button(t("Xóa hết lịch sử")) { store.history = JSONArray(); chat = newChat(); showHistory() })
+        var sure = false
+        val label = t("Xóa hết lịch sử")
+        val clear = wide(label) {}
+        clear.text = labelled(glyph(R.drawable.q_broom), 20, label)
+        clear.setOnClickListener {
+            if (!sure) { sure = true; clear.text = t("Chạm lần nữa để xóa hết") }
+            else { store.history = JSONArray(); chat = newChat(); showHistory() }
+        }
+        list.addView(clear, LayoutParams(-1, dp(48)))
         for (i in 0 until h.length()) {
             val c = h.getJSONObject(i)
             if (!c.toString().contains(q, true)) continue
-            val title = c.getJSONArray("m").optJSONObject(0)?.optString("content")?.take(40) ?: continue
+            val title = c.getJSONArray("m").optJSONObject(0)?.optString("content")?.replace('\n', ' ')?.take(40) ?: continue
             val line = LinearLayout(context)
-            line.addView(button(title) { chat = c; input.setText(""); ime?.setAiTarget(null); show() }, LayoutParams(0, -2, 1f))
-            line.addView(button("✕") {
+            val item = wide(title) { chat = c; input.setText(""); ime?.setAiTarget(null); show() }
+            item.isSingleLine = true
+            item.ellipsize = android.text.TextUtils.TruncateAt.END
+            line.addView(item, LayoutParams(0, dp(48), 1f))
+            line.addView(circle(R.drawable.q_close, "Xóa") {
                 h.remove(i); store.history = h
                 if (chat.getLong("id") == c.getLong("id")) chat = newChat()
                 showHistory()
-            })
-            list.addView(line)
+            }, LayoutParams(dp(48), dp(48)))
+            list.addView(line, LayoutParams(-1, -2))
         }
+        scroll.post { scroll.scrollTo(0, 0) }
     }
 
     private fun stop() {
@@ -553,6 +591,7 @@ class AiSettings : Activity() {
 }
 
 private val TR = mapOf(
+    "Chạm lần nữa để xóa hết" to arrayOf("Tap again to clear all","再点一次清空","한 번 더 누르면 삭제","もう一度タップで削除"),
     "Soạn email" to arrayOf("Draft an email","写邮件","이메일 작성","メール作成"),
     "Sửa ngữ pháp" to arrayOf("Fix grammar","修正语法","문법 교정","文法修正"),
     "Tóm tắt bài" to arrayOf("Summarize article","总结文章","글 요약","記事を要約"),

@@ -127,6 +127,18 @@ public final class EmojiPalettesView extends LinearLayout
             holder.mCategoryId = getItemId(position);
             var recyclerView = getRecyclerView(holder.itemView);
             mViews.put(position, recyclerView);
+            // Tab mặt chữ dùng lưới riêng 4 cột
+            final boolean kaomoji = holder.mCategoryId == EmojiCategory.Category.EMOTICONS.ordinal();
+            final ViewGroup page = (ViewGroup) holder.itemView;
+            final View old = page.findViewWithTag("qusin_kaomoji");
+            if (old != null) page.removeView(old);
+            recyclerView.setVisibility(kaomoji ? View.GONE : View.VISIBLE);
+            if (kaomoji) {
+                final View grid = new helium314.keyboard.latin.ai.KaomojiView(page.getContext(),
+                        text -> mKeyboardActionListener.onTextInput(text));
+                grid.setTag("qusin_kaomoji");
+                page.addView(grid);
+            }
             recyclerView.setAdapter(new EmojiPalettesAdapter(
                 mEmojiCategory,
                 EmojiCategory.Category.getEntries().get((int) holder.mCategoryId),
