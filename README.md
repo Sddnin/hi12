@@ -1,5 +1,5 @@
-# HeliBoard Telex
-
+# QusinBoard Telex
+# Source code based on Heliboard
 <p align="center">
   <strong>English</strong> | <a href="README.vi.md">Tiếng Việt</a>
 </p>
@@ -25,7 +25,7 @@
 
 ## 🌟 Overview
 
-**HeliBoard Telex** is an enhanced fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard) (based on OpenBoard / AOSP Keyboard) featuring a **built-in intelligent Vietnamese Telex engine** and a **bundled Vietnamese dictionary**.
+**QusinBoard Telex** is an enhanced fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard) (based on OpenBoard / AOSP Keyboard) featuring a **built-in intelligent Vietnamese Telex engine** and a **bundled Vietnamese dictionary**.
 
 Unlike standard AOSP keyboards that rely on basic combiners or require manual dictionary downloads, HeliBoard Telex offers a modern, desktop-class Vietnamese typing experience (inspired by UniKey, OpenKey, and EVKey) directly on Android while keeping the zero-internet privacy guarantee.
 
